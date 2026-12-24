@@ -2405,3 +2405,157 @@ footer {
     grid-template-columns: 1fr;
   }
 }
+
+/* =================================
+   BLOCKCHAIN REGISTRATION
+================================= */
+
+.blockchain-card {
+  margin-top: 24px;
+  padding: 22px;
+  border: 1px solid #dce5f0;
+  border-radius: 12px;
+  background: #f8fafc;
+}
+
+.blockchain-card h4 {
+  margin-bottom: 16px;
+}
+
+.blockchain-card p {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 12px 0;
+  overflow-wrap: anywhere;
+}
+
+.blockchain-card code {
+  overflow-wrap: anywhere;
+  word-break: break-all;
+  font-size: 12px;
+}
+
+.blockchain-card button {
+  margin-top: 14px;
+}
+
+.verification-result {
+  margin-top: 18px;
+  padding: 14px;
+  border-radius: 8px;
+  background: #eef5ff;
+}
+
+.verification-result p {
+  margin: 8px 0;
+}
+
+.history-blockchain-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.history-blockchain-cell button {
+  font-size: 12px;
+}
+
+
+/* =========================================
+   BLOCKCHAIN DETAILS - COMPLAINT HISTORY
+========================================= */
+
+.history-blockchain-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 250px;
+}
+
+.blockchain-details {
+  padding: 14px;
+  border: 1px solid rgba(128, 128, 128, 0.25);
+  border-radius: 10px;
+  background: rgba(128, 128, 128, 0.06);
+  overflow-wrap: anywhere;
+}
+
+.blockchain-details h4 {
+  margin: 0 0 12px;
+  font-size: 15px;
+}
+
+.blockchain-details p {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 9px 0;
+  font-size: 13px;
+}
+
+.blockchain-details code {
+  font-size: 11px;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.blockchain-status {
+  display: inline-block;
+  width: fit-content;
+  padding: 4px 9px;
+  border-radius: 5px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.blockchain-status.registered {
+  color: #168653;
+  background: rgba(22, 134, 83, 0.12);
+}
+
+.blockchain-status.pending {
+  color: #b7791f;
+  background: rgba(183, 121, 31, 0.12);
+}
+
+.blockchain-status.failed {
+  color: #dc3545;
+  background: rgba(220, 53, 69, 0.12);
+}
+
+.verification-result {
+  padding: 12px;
+  border: 1px solid rgba(22, 134, 83, 0.3);
+  border-radius: 8px;
+  background: rgba(22, 134, 83, 0.08);
+}
+
+.verification-result h4 {
+  margin: 0 0 10px;
+  font-size: 14px;
+}
+
+.verification-result p {
+  margin: 6px 0;
+  font-size: 13px;
+}
+
+.verification-failed {
+  border-color: rgba(220, 53, 69, 0.35);
+  background: rgba(220, 53, 69, 0.08);
+}
+
+/* Make history rows accommodate blockchain information */
+.history-table-row {
+  align-items: start;
+}
+
+.history-table-card {
+  overflow-x: auto;
+}
+
+.history-blockchain-cell .secondary-btn {
+  width: fit-content;
+}

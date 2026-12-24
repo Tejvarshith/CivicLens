@@ -57,3 +57,17 @@ Thumbs.db
 backend/test_agent.py
 backend/test_groq.py
 backend/test_hindsight.py
+# Local blockchain database and SQLite temporary files
+*.db
+*.db-*
+*.sqlite
+*.sqlite3
+backend/civiclens_blockchain.db
+backend/civiclens_blockchain.db-*
+
+# Hardhat build artifacts and cache
+blockchain/artifacts/
+blockchain/cache/
+blockchain/coverage/
+blockchain/typechain/
+blockchain/typechain-types/

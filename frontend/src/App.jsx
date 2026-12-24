@@ -8,7 +8,8 @@ import "./App.css";
 const API_BASE_URL = (
   import.meta.env.VITE_API_BASE_URL || "http://127.0.0.1:8000"
 ).replace(/\/+$/, "");
-const MAX_IMAGE_SIZE = 5 * 1024 * 1024; // 5 MB
+
+const MAX_IMAGE_SIZE = 5 * 1024 * 1024;
 const ALLOWED_IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
 const ALLOWED_IMAGE_EXTENSIONS = [".jpg", ".jpeg", ".png", ".webp"];
 const SAFE_UPLOAD_PATH_RE = /^\/uploads\/[0-9a-f]{32}\.(jpg|png|webp)$/;
@@ -61,7 +62,6 @@ const KNOWN_AI_SECTIONS = [
 ];
 
 const MEMORY_STOPWORDS = new Set([
-  // Common English stopwords
   "the", "and", "for", "with", "that", "this", "from", "are", "was", "were",
   "has", "have", "had", "been", "not", "but", "near", "into", "over", "after",
   "before", "about", "there", "their", "they", "which", "when", "where", "what",
@@ -72,12 +72,10 @@ const MEMORY_STOPWORDS = new Set([
   "since", "during", "until", "between", "same", "area", "areas", "place",
   "causing", "caused", "creating", "created", "making", "due", "currently",
   "regarding", "related", "involving", "involved", "developed", "occurred",
-  // Template boilerplate added by CivicLens / Hindsight retention
   "citizen", "citizens", "complaint", "complaints", "location", "category",
   "status", "newly", "reported", "report", "reports", "reporting",
   "independently", "verified", "unverified", "issue", "issues", "problem",
   "problems", "summary",
-  // Generic civic & impact words that match unrelated complaints in a category
   "garbage", "waste", "trash", "rubbish", "collection", "collected",
   "uncollected", "accumulation", "accumulated", "sanitation", "hygiene",
   "unhygienic", "hygienic", "conditions", "condition", "cleanliness",
@@ -106,11 +104,11 @@ function normalizeAiMarkdown(rawText) {
 
   let text = rawText.replace(/\r\n?/g, "\n").trim();
 
-  // Extract trailing Disclaimer section so it renders in a dedicated callout box
   let disclaimer = "";
   const disclaimerMatch = text.match(
     /(?:^|\n)(?:---+\s*\n+)?(?:\*\*|__)?Disclaimer\s*:(?:\*\*|__)?\s*([\s\S]+)$/i
   );
+
   if (disclaimerMatch) {
     disclaimer = disclaimerMatch[1]
       .replace(/\\+[ \t]*$/gm, "")
@@ -124,7 +122,6 @@ function normalizeAiMarkdown(rawText) {
   let inListItem = false;
 
   for (let i = 0; i < rawLines.length; i++) {
-    // Remove unintended trailing backslashes left by Markdown generators
     let line = rawLines[i].replace(/\\+[ \t]*$/, "");
     const trimmed = line.trim();
 
@@ -141,7 +138,6 @@ function normalizeAiMarkdown(rawText) {
 
     if (isTableLine) {
       inListItem = false;
-      // Fix escaped pipes and prevent <br> from breaking a Markdown table row
       line = trimmed
         .replace(/\\\|/g, "|")
         .replace(/\\?<br\s*\/?>/gi, "; ");
@@ -149,12 +145,9 @@ function normalizeAiMarkdown(rawText) {
       continue;
     }
 
-    // Handle inline <br> outside tables cleanly
     line = line.replace(/\\?<br\s*\/?>/gi, "\n");
-    // Unescape stray escaped pipes outside tables
     line = line.replace(/\\\|/g, "|");
 
-    // Promote known CivicLens sections to consistent Markdown H3 headings
     const cleanedHeadingCandidate = trimmed
       .replace(/^#{1,6}\s*/, "")
       .replace(/^(?:\*\*|__)\s*/, "")
@@ -181,7 +174,6 @@ function normalizeAiMarkdown(rawText) {
       continue;
     }
 
-    // Normalize generic markdown headings to ensure spacing and no trailing backslash
     const headingMatch = trimmed.match(/^(#{1,6})\s+(.*)$/);
     if (headingMatch) {
       inListItem = false;
@@ -198,7 +190,6 @@ function normalizeAiMarkdown(rawText) {
       continue;
     }
 
-    // Normalize horizontal rules
     if (/^---+$/.test(trimmed)) {
       inListItem = false;
       processedLines.push("");
@@ -207,7 +198,6 @@ function normalizeAiMarkdown(rawText) {
       continue;
     }
 
-    // Normalize accidental 1-4 space indentation on top-level bullet items
     const bulletMatch = line.match(/^[ ]{0,4}([-*•])\s+(.*)$/);
     if (bulletMatch) {
       inListItem = true;
@@ -222,14 +212,11 @@ function normalizeAiMarkdown(rawText) {
       continue;
     }
 
-    // Prevent indented continuation lines (e.g. from backend safe next steps)
-    // from turning into Markdown code blocks
     if (inListItem && /^[ ]{2,}\S/.test(line)) {
       processedLines.push(`  ${trimmed}`);
       continue;
     }
 
-    // Prevent accidental 4+ space leading indent on standalone prose
     if (/^[ ]{4,}\S/.test(line)) {
       processedLines.push(trimmed);
       continue;
@@ -239,8 +226,8 @@ function normalizeAiMarkdown(rawText) {
     processedLines.push(line);
   }
 
-  // Ensure blank line before/after Markdown table blocks for reliable GFM parsing
   const finalLines = [];
+
   for (let i = 0; i < processedLines.length; i++) {
     const curr = processedLines[i];
     const prev = finalLines[finalLines.length - 1] ?? "";
@@ -269,20 +256,16 @@ function extractNormalizedDateKey(text) {
   const source = (text || "").toLowerCase();
   const dates = new Set();
 
-  // Extract ISO dates: YYYY-MM-DD
   for (const match of source.matchAll(/\b(20\d{2}-\d{2}-\d{2})\b/g)) {
     dates.add(match[1]);
   }
 
-  // Extract month-name dates: e.g., "December 16, 2026"
   for (const match of source.matchAll(
     /\b(january|february|march|april|may|june|july|august|september|october|november|december|jan|feb|mar|apr|jun|jul|aug|sep|sept|oct|nov|dec)\s+(\d{1,2}),?\s+(20\d{2})\b/g
   )) {
     const month = MONTH_MAP[match[1]];
     const day = match[2].padStart(2, "0");
-    if (month) {
-      dates.add(`${match[3]}-${month}-${day}`);
-    }
+    if (month) dates.add(`${match[3]}-${month}-${day}`);
   }
 
   if (dates.size === 0) return "";
@@ -300,17 +283,13 @@ function normalizeLocationText(rawLocation) {
 
 function extractLocationKey(text) {
   const whereMatch = (text || "").match(/\|\s*Where:\s*([^|]+)/i);
-  if (whereMatch) {
-    return normalizeLocationText(whereMatch[1]);
-  }
+  if (whereMatch) return normalizeLocationText(whereMatch[1]);
 
   const inlineMatch = (text || "").match(
     /\b(?:in|at)\s+([a-z][a-z\s,.-]{2,40}?)(?=\s+(?:on|from|for|which|has|have|is|are|was|were)\b|[.|]|$)/i
   );
-  if (inlineMatch) {
-    return normalizeLocationText(inlineMatch[1]);
-  }
 
+  if (inlineMatch) return normalizeLocationText(inlineMatch[1]);
   return "";
 }
 
@@ -321,7 +300,6 @@ function parseMemoryFeatures(rawText) {
   const locationKey = extractLocationKey(text);
   const locationTokens = new Set(locationKey ? locationKey.split(" ") : []);
 
-  // Remove inline dates and location words from description before phrase comparison
   let cleanedDescription = description
     .toLowerCase()
     .replace(/\bfrom\s+20\d{2}-\d{2}-\d{2}\s+to\s+20\d{2}-\d{2}-\d{2}\b/g, " ")
@@ -333,7 +311,10 @@ function parseMemoryFeatures(rawText) {
 
   if (locationKey) {
     cleanedDescription = cleanedDescription
-      .replace(new RegExp(`\\b${locationKey.replace(/\s+/g, "\\s+")}\\b`, "g"), " ")
+      .replace(
+        new RegExp(`\\b${locationKey.replace(/\s+/g, "\\s+")}\\b`, "g"),
+        " "
+      )
       .replace(/\s+/g, " ")
       .trim();
   }
@@ -342,23 +323,21 @@ function parseMemoryFeatures(rawText) {
     .split(" ")
     .filter((word) => word.length >= 2);
 
-  // Stopword-filtered full description words for phrase/bigram comparison
   const phraseFiller = new Set([
     "a", "an", "the", "is", "are", "was", "were", "has", "have", "had",
     "been", "in", "at", "on", "to", "of", "for", "by", "from", "with",
     "and", "or", "that", "this", "which", "currently", "yet", "not",
   ]);
+
   const phraseWords = words.filter(
     (word) => !phraseFiller.has(word) && !locationTokens.has(word)
   );
 
-  // Build 2-word meaningful phrases (bigrams)
   const bigrams = new Set();
   for (let i = 0; i < phraseWords.length - 1; i++) {
     bigrams.add(`${phraseWords[i]} ${phraseWords[i + 1]}`);
   }
 
-  // Distinctive non-generic words (excludes generic civic words like garbage/collection/residential)
   const distinctiveTokens = new Set(
     phraseWords.filter(
       (word) => word.length >= 3 && !MEMORY_STOPWORDS.has(word)
@@ -375,14 +354,17 @@ function parseMemoryFeatures(rawText) {
 }
 
 function jaccardSimilarity(setA, setB) {
-  if (setA.size === 0 || setB.size === 0) return { score: 0, shared: 0 };
+  if (setA.size === 0 || setB.size === 0) {
+    return { score: 0, shared: 0 };
+  }
 
   let shared = 0;
   for (const item of setA) {
-    if (setB.has(item)) shared += 1;
+    if (setB.has(item)) shared++;
   }
 
   const union = setA.size + setB.size - shared;
+
   return {
     score: union > 0 ? shared / union : 0,
     shared,
@@ -390,12 +372,10 @@ function jaccardSimilarity(setA, setB) {
 }
 
 function computeCloseWordingScore(featA, featB) {
-  // Require matching recorded date/range context so reports from different dates aren't lumped together
   if (!featA.dateKey || !featB.dateKey || featA.dateKey !== featB.dateKey) {
     return 0;
   }
 
-  // If both specify a location, require the location context to match
   if (
     featA.locationKey &&
     featB.locationKey &&
@@ -405,14 +385,15 @@ function computeCloseWordingScore(featA, featB) {
   }
 
   const bigram = jaccardSimilarity(featA.bigrams, featB.bigrams);
-  const phraseWords = jaccardSimilarity(featA.phraseWordSet, featB.phraseWordSet);
+  const phraseWords = jaccardSimilarity(
+    featA.phraseWordSet,
+    featB.phraseWordSet
+  );
   const distinctive = jaccardSimilarity(
     featA.distinctiveTokens,
     featB.distinctiveTokens
   );
 
-  // Reject matches based solely on generic words (e.g., garbage, collection, residential, complaint)
-  // Require strong shared phrasing AND/OR very high overall wording overlap with distinctive evidence
   const strongPhraseMatch =
     bigram.shared >= 3 && bigram.score >= 0.55;
 
@@ -421,9 +402,7 @@ function computeCloseWordingScore(featA, featB) {
     phraseWords.score >= 0.72 &&
     (distinctive.shared >= 1 || phraseWords.score >= 0.78);
 
-  if (!strongPhraseMatch && !strongParaphraseMatch) {
-    return 0;
-  }
+  if (!strongPhraseMatch && !strongParaphraseMatch) return 0;
 
   return Math.max(bigram.score, phraseWords.score);
 }
@@ -433,7 +412,6 @@ function analyzeRetrievedMemories(rawMemories) {
     .filter((memory) => typeof memory === "string" && memory.trim())
     .map((memory) => memory.trim());
 
-  // 1. Keep exact duplicate detection strictly separate from wording similarity
   const groupedMap = new Map();
 
   rawEntries.forEach((entry, idx) => {
@@ -442,7 +420,7 @@ function analyzeRetrievedMemories(rawMemories) {
 
     if (groupedMap.has(key)) {
       const existing = groupedMap.get(key);
-      existing.occurrences += 1;
+      existing.occurrences++;
       existing.duplicatePositions.push(position);
     } else {
       groupedMap.set(key, {
@@ -458,7 +436,6 @@ function analyzeRetrievedMemories(rawMemories) {
 
   const entries = [...groupedMap.values()];
 
-  // 2. Conservative pairwise close-wording detection using phrase + location + date context
   for (let i = 0; i < entries.length; i++) {
     for (let j = i + 1; j < entries.length; j++) {
       const score = computeCloseWordingScore(
@@ -474,8 +451,10 @@ function analyzeRetrievedMemories(rawMemories) {
   }
 
   const processedEntries = entries.map((entry) => {
-    // Keep only top matches sorted by highest score to avoid excessive all-to-all badges
-    const sortedMatches = [...entry.matches].sort((a, b) => b.score - a.score);
+    const sortedMatches = [...entry.matches].sort(
+      (a, b) => b.score - a.score
+    );
+
     return {
       id: entry.id,
       text: entry.text,
@@ -518,7 +497,6 @@ const MARKDOWN_COMPONENTS = {
   ),
 };
 
-// Reusable Hindsight memory presentation component
 function MemoryAnalysisPanel({ analysis, showRaw, onToggleRaw }) {
   return (
     <div className="memory-panel">
@@ -547,8 +525,8 @@ function MemoryAnalysisPanel({ analysis, showRaw, onToggleRaw }) {
       <p className="memory-explainer">
         <strong>How to read these entries:</strong> Exact duplicates have
         identical text. Entries marked <em>close wording</em> share strong
-        phrasing along with matching recorded location and date context—they are
-        not proof of the same incident or separate incidents. Reports with
+        phrasing along with matching recorded location and date context—they
+        are not proof of the same incident or separate incidents. Reports with
         different dates or wording are left unflagged. All memory entries are
         stored citizen reports, not independently verified evidence.
       </p>
@@ -625,15 +603,14 @@ function MemoryAnalysisPanel({ analysis, showRaw, onToggleRaw }) {
         </>
       ) : (
         <p className="memory-empty">
-          No relevant previous memory entries were found for this complaint and
-          location.
+          No relevant previous memory entries were found for this complaint
+          and location.
         </p>
       )}
     </div>
   );
 }
 
-// Reusable API request handler
 async function apiRequest(endpoint, options = {}, timeoutMs = 15000) {
   const controller = new AbortController();
 
@@ -642,16 +619,12 @@ async function apiRequest(endpoint, options = {}, timeoutMs = 15000) {
   }, timeoutMs);
 
   try {
-    const response = await fetch(
-      `${API_BASE_URL}${endpoint}`,
-      {
-        ...options,
-        signal: controller.signal,
-      }
-    );
+    const response = await fetch(`${API_BASE_URL}${endpoint}`, {
+      ...options,
+      signal: controller.signal,
+    });
 
     const responseText = await response.text();
-
     let data;
 
     try {
@@ -672,13 +645,10 @@ async function apiRequest(endpoint, options = {}, timeoutMs = 15000) {
     }
 
     if (!data || typeof data !== "object") {
-      throw new Error(
-        "The backend returned an empty or invalid response."
-      );
+      throw new Error("The backend returned an empty or invalid response.");
     }
 
     return data;
-
   } catch (err) {
     if (err.name === "AbortError") {
       throw new Error(
@@ -695,16 +665,158 @@ async function apiRequest(endpoint, options = {}, timeoutMs = 15000) {
     }
 
     throw err;
-
   } finally {
     clearTimeout(timeoutId);
   }
 }
 
+// Convert backend SQLite complaint records into frontend history records.
+function mergeBackendComplaints(backendComplaints, localHistory) {
+  const existingHistory = Array.isArray(localHistory)
+    ? localHistory
+    : [];
+
+  const existingByComplaintId = new Map();
+
+  existingHistory.forEach((item) => {
+    const complaintId = item.complaintId || item.complaint_id;
+
+    if (complaintId) {
+      existingByComplaintId.set(String(complaintId), item);
+    }
+  });
+
+  const mergedBackendHistory = (Array.isArray(backendComplaints)
+    ? backendComplaints
+    : []
+  ).map((item) => {
+    const complaintId = String(item.complaint_id || "");
+
+    const existing = existingByComplaintId.get(complaintId) || {};
+
+    const backendImageUrl =
+      typeof item.image_url === "string" &&
+      SAFE_UPLOAD_PATH_RE.test(item.image_url)
+        ? item.image_url
+        : null;
+
+    const imageId =
+      typeof item.image_id === "string" &&
+      /^[0-9a-f]{32}\.(jpg|png|webp)$/i.test(item.image_id)
+        ? `/uploads/${item.image_id}`
+        : null;
+
+    const latitude =
+      item.latitude ?? existing.latitude ?? null;
+
+    const longitude =
+      item.longitude ?? existing.longitude ?? null;
+
+    return {
+      ...existing,
+
+      id:
+        existing.id ||
+        `CL-${complaintId.slice(0, 12)}`,
+
+      complaintId,
+
+      issue:
+        item.complaint ||
+        existing.issue ||
+        "Complaint details unavailable",
+
+      location:
+        item.location ||
+        existing.location ||
+        "Location unavailable",
+
+      category:
+        item.category ||
+        existing.category ||
+        "other",
+
+      status:
+        existing.status ||
+        "Analysis Complete",
+
+      createdAt:
+        existing.createdAt ||
+        item.created_at ||
+        new Date().toISOString(),
+
+      imageUrl:
+        existing.imageUrl ||
+        backendImageUrl ||
+        imageId ||
+        null,
+
+      // Blockchain fingerprint: accepts both backend naming formats.
+      fingerprint:
+        item.fingerprint ??
+        item.blockchain_fingerprint ??
+        existing.fingerprint ??
+        null,
+
+      blockchainStatus:
+        item.blockchain_status ??
+        item.blockchainStatus ??
+        existing.blockchainStatus ??
+        null,
+
+      transactionHash:
+        item.blockchain_tx_hash ??
+        item.transaction_hash ??
+        item.transactionHash ??
+        existing.transactionHash ??
+        null,
+
+      blockNumber:
+        item.blockchain_block_number ??
+        item.block_number ??
+        item.blockNumber ??
+        existing.blockNumber ??
+        null,
+
+      walletAddress:
+        item.blockchain_wallet_address ??
+        item.wallet_address ??
+        item.walletAddress ??
+        existing.walletAddress ??
+        null,
+
+      latitude,
+      longitude,
+
+      mapped_location:
+        existing.mapped_location || null,
+
+      map_status:
+        latitude != null && longitude != null
+          ? "mapped"
+          : existing.map_status || "location_not_found",
+    };
+  });
+
+  const backendIds = new Set(
+    mergedBackendHistory.map((item) => String(item.complaintId))
+  );
+
+  const localOnlyHistory = existingHistory.filter((item) => {
+    const complaintId = item.complaintId || item.complaint_id;
+
+    return !complaintId || !backendIds.has(String(complaintId));
+  });
+
+  return [
+    ...mergedBackendHistory,
+    ...localOnlyHistory,
+  ];
+}
+
 function App() {
   const [activePage, setActivePage] = useState("Dashboard");
 
-  // Complaint form
   const [complaintText, setComplaintText] = useState("");
   const [locationText, setLocationText] = useState("");
   const [selectedImage, setSelectedImage] = useState(null);
@@ -715,18 +827,19 @@ function App() {
   const [error, setError] = useState("");
   const fileInputRef = useRef(null);
 
-  // Lightbox modal for viewing attached complaint images
+  const [verificationResults, setVerificationResults] = useState({});
+  const [verificationLoading, setVerificationLoading] = useState({});
+  const [verificationErrors, setVerificationErrors] = useState({});
+
   const [lightboxImage, setLightboxImage] = useState(null);
   const [brokenImages, setBrokenImages] = useState({});
   const [showRawMemories, setShowRawMemories] = useState(false);
   const lightboxRef = useRef(null);
 
-  // Hindsight insights
   const [insights, setInsights] = useState(null);
   const [insightsLoading, setInsightsLoading] = useState(false);
   const [insightsError, setInsightsError] = useState("");
 
-  // Persistent browser complaint history
   const [history, setHistory] = useState(() => {
     try {
       const saved = localStorage.getItem("civiclens_history");
@@ -736,7 +849,6 @@ function App() {
     }
   });
 
-  // Clean up object URL whenever preview changes or component unmounts
   useEffect(() => {
     if (!imagePreviewUrl) return;
 
@@ -745,21 +857,17 @@ function App() {
     };
   }, [imagePreviewUrl]);
 
-  // Open native modal dialog when lightbox image is selected
   useEffect(() => {
     const dialog = lightboxRef.current;
     if (!dialog) return;
 
     if (lightboxImage) {
-      if (!dialog.open) {
-        dialog.showModal();
-      }
+      if (!dialog.open) dialog.showModal();
     } else if (dialog.open) {
       dialog.close();
     }
   }, [lightboxImage]);
 
-  // Light-dismiss fallback for browsers without <dialog closedby> support (e.g., Safari)
   useEffect(() => {
     const dialog = lightboxRef.current;
     if (!dialog || "closedBy" in HTMLDialogElement.prototype) return;
@@ -768,6 +876,7 @@ function App() {
 
     const isOutside = (event) => {
       const rect = dialog.getBoundingClientRect();
+
       return (
         event.clientX < rect.left ||
         event.clientX > rect.right ||
@@ -781,9 +890,7 @@ function App() {
     };
 
     const onPointerUp = (event) => {
-      if (pressedOutside && isOutside(event)) {
-        dialog.close();
-      }
+      if (pressedOutside && isOutside(event)) dialog.close();
       pressedOutside = false;
     };
 
@@ -805,25 +912,84 @@ function App() {
     "Memory Insights",
   ];
 
-  // Save history whenever it changes
   useEffect(() => {
     try {
-      localStorage.setItem(
-        "civiclens_history",
-        JSON.stringify(history)
-      );
+      localStorage.setItem("civiclens_history", JSON.stringify(history));
     } catch (err) {
       console.error("Unable to save complaint history:", err);
     }
   }, [history]);
 
-  // Structured analysis of retrieved memories from latest complaint
-  const memoryAnalysis = analyzeRetrievedMemories(result?.previous_memories);
+  // Automatically synchronize complaint history with the backend.
+  useEffect(() => {
+    let cancelled = false;
 
-  // Normalized Markdown + extracted disclaimer for latest AI response
+    const syncComplaintHistory = async () => {
+      try {
+        const response = await apiRequest("/complaints");
+
+        if (
+          !response.success ||
+          !Array.isArray(response.data)
+        ) {
+          throw new Error(
+            "Invalid complaint history response from backend."
+          );
+        }
+
+        if (cancelled) return;
+
+        setHistory((previousHistory) =>
+          mergeBackendComplaints(
+            response.data,
+            previousHistory
+          )
+        );
+
+        console.log(
+          `CivicLens: ${response.data.length} backend complaints synchronized.`
+        );
+      } catch (err) {
+        if (!cancelled) {
+          console.error(
+            "Complaint history synchronization failed:",
+            err.message
+          );
+        }
+      }
+    };
+
+    syncComplaintHistory();
+
+    const syncInterval = setInterval(() => {
+      syncComplaintHistory();
+    }, 30000);
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === "visible") {
+        syncComplaintHistory();
+      }
+    };
+
+    document.addEventListener(
+      "visibilitychange",
+      handleVisibilityChange
+    );
+
+    return () => {
+      cancelled = true;
+      clearInterval(syncInterval);
+
+      document.removeEventListener(
+        "visibilitychange",
+        handleVisibilityChange
+      );
+    };
+  }, []);
+
+  const memoryAnalysis = analyzeRetrievedMemories(result?.previous_memories);
   const formattedAiResponse = normalizeAiMarkdown(result?.ai_response || "");
 
-  // Fetch global Hindsight insights
   useEffect(() => {
     if (
       activePage !== "Dashboard" &&
@@ -842,22 +1008,15 @@ function App() {
 
       try {
         const data = await apiRequest("/insights");
-
-        if (!cancelled) {
-          setInsights(data);
-        }
-
+        if (!cancelled) setInsights(data);
       } catch (err) {
         if (!cancelled) {
           setInsightsError(
             err.message || "Unable to load Hindsight insights."
           );
         }
-
       } finally {
-        if (!cancelled) {
-          setInsightsLoading(false);
-        }
+        if (!cancelled) setInsightsLoading(false);
       }
     };
 
@@ -868,15 +1027,14 @@ function App() {
     };
   }, [activePage]);
 
-  // Handle selecting or replacing an image file
   const handleImageChange = (event) => {
     const file = event.target.files?.[0] || null;
-    // Reset input value so re-selecting the same file still fires onChange
     event.target.value = "";
 
     if (!file) return;
 
     const validationMessage = validateImageFile(file);
+
     if (validationMessage) {
       setImageError(validationMessage);
       return;
@@ -895,6 +1053,7 @@ function App() {
     setSelectedImage(null);
     setImagePreviewUrl("");
     setImageError("");
+
     if (fileInputRef.current) {
       fileInputRef.current.value = "";
     }
@@ -917,7 +1076,42 @@ function App() {
     }));
   };
 
-  // Submit a new civic complaint
+  const verifyComplaint = async (complaintId) => {
+    if (!complaintId) return;
+
+    setVerificationLoading((previous) => ({
+      ...previous,
+      [complaintId]: true,
+    }));
+
+    setVerificationErrors((previous) => ({
+      ...previous,
+      [complaintId]: "",
+    }));
+
+    try {
+      const response = await apiRequest(
+        `/complaints/${encodeURIComponent(complaintId)}/verify`
+      );
+
+      setVerificationResults((previous) => ({
+        ...previous,
+        [complaintId]: response,
+      }));
+    } catch (err) {
+      setVerificationErrors((previous) => ({
+        ...previous,
+        [complaintId]: err.message || "Verification failed.",
+      }));
+    } finally {
+      setVerificationLoading((previous) => ({
+        ...previous,
+        [complaintId]: false,
+      }));
+    }
+  };
+
+  // Submit complaint and save backend-geocoded coordinates.
   const submitComplaint = async (e) => {
     e.preventDefault();
 
@@ -928,6 +1122,7 @@ function App() {
 
     if (selectedImage) {
       const validationMessage = validateImageFile(selectedImage);
+
       if (validationMessage) {
         setImageError(validationMessage);
         return;
@@ -956,7 +1151,6 @@ function App() {
           30000
         );
       } else {
-        // Preserve JSON submission when no image is attached
         data = await apiRequest(
           "/complaints",
           {
@@ -973,7 +1167,6 @@ function App() {
         );
       }
 
-      // Validate backend complaint response
       if (
         !data.data ||
         typeof data.data !== "object" ||
@@ -987,7 +1180,16 @@ function App() {
         );
       }
 
-      const complaintResult = data.data;
+      const complaintResult = {
+        ...data.data,
+        latitude: data.data.latitude ?? data.latitude ?? null,
+        longitude: data.data.longitude ?? data.longitude ?? null,
+        mapped_location:
+          data.data.mapped_location ?? data.mapped_location ?? null,
+        map_status:
+          data.data.map_status ?? data.map_status ?? "location_not_found",
+      };
+
       const safeImageUrl =
         typeof complaintResult.image_url === "string" &&
         SAFE_UPLOAD_PATH_RE.test(complaintResult.image_url)
@@ -998,17 +1200,45 @@ function App() {
         ...complaintResult,
         image_url: safeImageUrl,
       });
+
       setShowRawMemories(false);
 
-      // Create local history record only after successful analysis
       const newComplaint = {
         id: `CL-${Date.now()}`,
+        complaintId: complaintResult.complaint_id,
         issue: complaintResult.complaint,
         location: complaintResult.location,
         category: complaintResult.category,
         status: "Analysis Complete",
         createdAt: new Date().toISOString(),
         imageUrl: safeImageUrl,
+
+        fingerprint:
+          complaintResult.fingerprint ??
+          complaintResult.blockchain_fingerprint ??
+          null,
+
+        blockchainStatus: complaintResult.blockchain_status ?? null,
+
+        transactionHash:
+          complaintResult.transaction_hash ??
+          complaintResult.blockchain_tx_hash ??
+          null,
+
+        blockNumber:
+          complaintResult.block_number ??
+          complaintResult.blockchain_block_number ??
+          null,
+
+        walletAddress:
+          complaintResult.wallet_address ??
+          complaintResult.blockchain_wallet_address ??
+          null,
+
+        latitude: complaintResult.latitude,
+        longitude: complaintResult.longitude,
+        mapped_location: complaintResult.mapped_location,
+        map_status: complaintResult.map_status,
       };
 
       setHistory((previous) => [
@@ -1021,55 +1251,58 @@ function App() {
       setSelectedImage(null);
       setImagePreviewUrl("");
       setImageError("");
+
       if (fileInputRef.current) {
         fileInputRef.current.value = "";
       }
 
-      // Refresh global Hindsight statistics after submission
       try {
         const insightsData = await apiRequest("/insights");
-
         setInsights(insightsData);
         setInsightsError("");
-
       } catch (refreshError) {
-        console.error(
-          "Insights refresh failed:",
-          refreshError
-        );
+        console.error("Insights refresh failed:", refreshError);
 
         setInsightsError(
           `Complaint analysis succeeded, but statistics could not refresh: ${refreshError.message}`
         );
       }
 
+      // Refresh backend history after a successful submission.
+      try {
+        const historyResponse = await apiRequest("/complaints");
+
+        if (historyResponse.success && Array.isArray(historyResponse.data)) {
+          setHistory((previous) =>
+            mergeBackendComplaints(historyResponse.data, previous)
+          );
+        }
+      } catch (historyError) {
+        console.error(
+          "Unable to refresh complaint history:",
+          historyError.message
+        );
+      }
     } catch (err) {
       setError(
         err.message || "Unable to connect to CivicLens backend."
       );
-
     } finally {
       setLoading(false);
     }
   };
 
-  // Format category labels
   const formatCategory = (category) => {
     if (!category) return "Other";
 
-    return category.charAt(0).toUpperCase() +
-      category.slice(1);
+    return category.charAt(0).toUpperCase() + category.slice(1);
   };
 
   return (
     <div className="app">
-
-      {/* SIDEBAR */}
       <aside className="sidebar">
-
         <div className="brand">
           <div className="brand-icon">C</div>
-
           <div>
             <h2>CivicLens</h2>
             <span>SMART CITY ASSISTANT</span>
@@ -1083,9 +1316,7 @@ function App() {
             <button
               key={item}
               type="button"
-              className={`nav-item ${
-                activePage === item ? "active" : ""
-              }`}
+              className={`nav-item ${activePage === item ? "active" : ""}`}
               aria-current={activePage === item ? "page" : undefined}
               onClick={() => setActivePage(item)}
             >
@@ -1102,30 +1333,22 @@ function App() {
                   ? "✧"
                   : "◉"}
               </span>
-
               <span className="nav-label">{item}</span>
             </button>
           ))}
         </nav>
 
         <div className="sidebar-bottom">
-
           <div className="memory-status">
             <span className="status-dot"></span>
             Hindsight Memory Connected
           </div>
-
           <p>Powered by AI · Built for citizens</p>
-
         </div>
-
       </aside>
 
-      {/* MAIN CONTENT */}
       <main className="main">
-
         <header className="topbar">
-
           <div>
             <span className="breadcrumb">CivicLens / </span>
             <strong>{activePage}</strong>
@@ -1135,25 +1358,17 @@ function App() {
             <span className="profile-avatar">CT</span>
             <span>Citizen Portal</span>
           </div>
-
         </header>
 
         <section className="content">
-
-          {/* PAGE HEADING */}
           <div className="welcome">
-
             <div>
-              <p className="eyebrow">
-                CIVIC INTELLIGENCE PLATFORM
-              </p>
-
+              <p className="eyebrow">CIVIC INTELLIGENCE PLATFORM</p>
               <h1>
                 {activePage === "Dashboard"
                   ? "Good evening, Citizen!"
                   : activePage}
               </h1>
-
               <p className="subtitle">
                 {activePage === "Dashboard"
                   ? "A smarter way to report, track and understand civic issues."
@@ -1169,77 +1384,48 @@ function App() {
             >
               + Report an Issue
             </button>
-
           </div>
 
-          {/* DASHBOARD */}
           {activePage === "Dashboard" && (
             <>
-
               <div className="stats-grid">
-
                 <div className="stat-card">
                   <span className="stat-icon blue">▤</span>
-
                   <p>Total Memory Entries</p>
-
                   <h2>
                     {insightsLoading && !insights
                       ? "..."
                       : insights?.total_memory_entries ?? "--"}
                   </h2>
-
-                  <span className="stat-note">
-                    Stored in Hindsight
-                  </span>
+                  <span className="stat-note">Stored in Hindsight</span>
                 </div>
 
                 <div className="stat-card">
                   <span className="stat-icon orange">◉</span>
-
                   <p>Sanitation Entries</p>
-
                   <h2>
                     {insights?.category_distribution?.sanitation ?? "--"}
                   </h2>
-
-                  <span className="stat-note">
-                    Garbage and waste reports
-                  </span>
+                  <span className="stat-note">Garbage and waste reports</span>
                 </div>
 
                 <div className="stat-card">
                   <span className="stat-icon green">⌁</span>
-
                   <p>Road Entries</p>
-
-                  <h2>
-                    {insights?.category_distribution?.roads ?? "--"}
-                  </h2>
-
-                  <span className="stat-note">
-                    Road-related reports
-                  </span>
+                  <h2>{insights?.category_distribution?.roads ?? "--"}</h2>
+                  <span className="stat-note">Road-related reports</span>
                 </div>
 
                 <div className="stat-card">
                   <span className="stat-icon purple">⌖</span>
-
                   <p>Locations Tracked</p>
-
                   <h2>
                     {insights
-                      ? Object.keys(
-                          insights.location_distribution || {}
-                        ).length
+                      ? Object.keys(insights.location_distribution || {}).length
                       : "--"}
                   </h2>
-
-                  <span className="stat-note">
-                    Locations in memory
-                  </span>
+                  <span className="stat-note">Locations in memory</span>
                 </div>
-
               </div>
 
               {insightsError && (
@@ -1248,14 +1434,10 @@ function App() {
                 </p>
               )}
 
-              {/* RECENT COMPLAINTS */}
               <div className="section-heading">
-
                 <div>
                   <h2>Recent Complaints</h2>
-                  <p>
-                    Your recently analysed civic complaints
-                  </p>
+                  <p>Your recently analysed civic complaints</p>
                 </div>
 
                 <button
@@ -1264,11 +1446,9 @@ function App() {
                 >
                   View all →
                 </button>
-
               </div>
 
               <div className="table-card">
-
                 <div className="table-row table-header">
                   <span>COMPLAINT</span>
                   <span>LOCATION</span>
@@ -1279,124 +1459,87 @@ function App() {
                 {history.length > 0 ? (
                   history.slice(0, 3).map((item) => (
                     <div className="table-row" key={item.id}>
-
                       <div>
                         <strong>{item.issue}</strong>
                         <small>{item.id}</small>
                       </div>
-
                       <span>{item.location}</span>
-
-                      <span>
-                        {formatCategory(item.category)}
-                      </span>
-
-                      <span className="status">
-                        {item.status}
-                      </span>
-
+                      <span>{formatCategory(item.category)}</span>
+                      <span className="status">{item.status}</span>
                     </div>
                   ))
                 ) : (
                   <p className="table-empty-state">
-                    No complaints submitted yet.
-                    Submit your first complaint to see it here.
+                    No complaints submitted yet. Submit your first complaint
+                    to see it here.
                   </p>
                 )}
-
               </div>
 
-              {/* INFORMATION CARDS */}
               <div className="bottom-grid">
-
                 <div className="info-card ai-card">
                   <span className="card-icon">✧</span>
-
                   <h3>AI Complaint Intelligence</h3>
-
                   <p>
                     Groq analyses citizen complaints and generates
                     context-aware suggestions using relevant memories.
                   </p>
-
-                  <button
-                    onClick={() => setActivePage("AI Insights")}
-                  >
+                  <button onClick={() => setActivePage("AI Insights")}>
                     Explore AI Insights →
                   </button>
                 </div>
 
                 <div className="info-card memory-card">
                   <span className="card-icon">◉</span>
-
                   <h3>Hindsight Memory</h3>
-
                   <p>
-                    CivicLens remembers previous reports to identify
-                    recurring civic problems and useful local context.
+                    CivicLens remembers previous reports to identify recurring
+                    civic problems and useful local context.
                   </p>
-
-                  <button
-                    onClick={() => setActivePage("Memory Insights")}
-                  >
+                  <button onClick={() => setActivePage("Memory Insights")}>
                     Explore Memory →
                   </button>
                 </div>
-
               </div>
-
             </>
           )}
 
-          {/* REPORT A PROBLEM */}
           {activePage === "Report a Problem" && (
             <div className="placeholder-card report-card">
-
               <div className="placeholder-icon">＋</div>
-
               <h2>Report a Civic Issue</h2>
-
               <p>
-                Describe the problem and its location.
-                Our AI assistant will analyse your complaint.
+                Describe the problem and its location. Our AI assistant will
+                analyse your complaint.
               </p>
 
-              <form
-                className="complaint-form"
-                onSubmit={submitComplaint}
-              >
-
+              <form className="complaint-form" onSubmit={submitComplaint}>
                 <label htmlFor="complaint-input">
                   Describe your complaint
                 </label>
-
                 <textarea
                   id="complaint-input"
                   value={complaintText}
-                  onChange={(e) =>
-                    setComplaintText(e.target.value)
-                  }
+                  onChange={(e) => setComplaintText(e.target.value)}
                   placeholder="Example: Garbage has not been collected for three days..."
                   disabled={loading}
                   required
                 />
 
                 <label htmlFor="location-input">Location</label>
-
                 <input
                   id="location-input"
                   value={locationText}
-                  onChange={(e) =>
-                    setLocationText(e.target.value)
-                  }
-                  placeholder="Example: Kukatpally, Hyderabad"
+                  onChange={(e) => setLocationText(e.target.value)}
+                  placeholder="Example: Kukatpally, Hyderabad, Telangana, India"
                   disabled={loading}
                   required
                 />
 
                 <div className="image-upload-section">
                   <label htmlFor="complaint-image-input">
-                    Attach a photograph <span className="optional-tag">(optional)</span>
+                    Attach a photograph{" "}
+                    <span className="optional-tag">(optional)</span>
                   </label>
 
                   <input
@@ -1419,7 +1562,6 @@ function App() {
                       >
                         Choose Photograph
                       </button>
-
                       <p className="image-upload-hint">
                         Supports JPG, JPEG, PNG or WEBP · Max 5 MB
                       </p>
@@ -1449,7 +1591,6 @@ function App() {
                           >
                             Replace Image
                           </button>
-
                           <button
                             type="button"
                             className="danger-btn"
@@ -1470,32 +1611,25 @@ function App() {
                   )}
 
                   <p className="image-disclaimer-note">
-                    Attached photos are saved for reference only. CivicLens does
-                    not currently inspect, recognize, or analyze image contents.
+                    Attached photos are saved for reference only. CivicLens
+                    does not currently inspect, recognize, or analyze image
+                    contents.
                   </p>
                 </div>
 
-                <button
-                  className="primary-btn"
-                  type="submit"
-                  disabled={loading}
-                >
+                <button className="primary-btn" type="submit" disabled={loading}>
                   {loading
                     ? selectedImage
                       ? "Uploading photo & analysing complaint..."
                       : "Analysing complaint..."
                     : "Analyse Complaint"}
                 </button>
-
               </form>
 
-              {error && (
-                <p className="error-message">{error}</p>
-              )}
+              {error && <p className="error-message">{error}</p>}
 
               {result && (
                 <div className="ai-result">
-
                   <div className="ai-result-header">
                     <h3>✧ CivicLens AI Analysis</h3>
                     <span className="category-pill">
@@ -1508,19 +1642,103 @@ function App() {
                       <span className="meta-label">Complaint</span>
                       <p>{result.complaint}</p>
                     </div>
-
                     <div className="meta-item">
                       <span className="meta-label">Location</span>
                       <p>{result.location}</p>
                     </div>
                   </div>
 
+                  <div className="blockchain-card">
+                    <h4>⛓ Blockchain Registration</h4>
+                    <p>
+                      <strong>Complaint ID:</strong>
+                      <span>{result.complaint_id || "Unavailable"}</span>
+                    </p>
+                    <p>
+                      <strong>Registration Status:</strong>
+                      <span>
+                        {result.blockchain_status === "registered"
+                          ? "Registered successfully"
+                          : result.blockchain_status || "Unavailable"}
+                      </span>
+                    </p>
+                    <p>
+                      <strong>Fingerprint:</strong>
+                      <code>{result.fingerprint || "Unavailable"}</code>
+                    </p>
+                    <p>
+                      <strong>Transaction Hash:</strong>
+                      <code>{result.transaction_hash || "Unavailable"}</code>
+                    </p>
+                    <p>
+                      <strong>Block Number:</strong>
+                      <span>{result.block_number ?? "Unavailable"}</span>
+                    </p>
+                    <p>
+                      <strong>Wallet Address:</strong>
+                      <code>{result.wallet_address || "Unavailable"}</code>
+                    </p>
+
+                    <button
+                      type="button"
+                      className="primary-btn"
+                      disabled={
+                        !result.complaint_id ||
+                        verificationLoading[result.complaint_id]
+                      }
+                      onClick={() => verifyComplaint(result.complaint_id)}
+                    >
+                      {verificationLoading[result.complaint_id]
+                        ? "Verifying..."
+                        : "Verify Integrity"}
+                    </button>
+
+                    {verificationErrors[result.complaint_id] && (
+                      <p className="error-message">
+                        {verificationErrors[result.complaint_id]}
+                      </p>
+                    )}
+
+                    {verificationResults[result.complaint_id] && (
+                      <div className="verification-result">
+                        <h4>
+                          {verificationResults[result.complaint_id]
+                            .overall_verified
+                            ? "✓ Complaint Integrity Verified"
+                            : "⚠ Verification Failed"}
+                        </h4>
+                        <p>
+                          Database Integrity:{" "}
+                          {verificationResults[result.complaint_id]
+                            .database_integrity
+                            ? "✓ Valid"
+                            : "✗ Invalid"}
+                        </p>
+                        <p>
+                          Blockchain Integrity:{" "}
+                          {verificationResults[result.complaint_id]
+                            .blockchain_integrity
+                            ? "✓ Valid"
+                            : "✗ Invalid"}
+                        </p>
+                        <p>
+                          Blockchain Status:{" "}
+                          {verificationResults[result.complaint_id]
+                            .blockchain_status || "Unavailable"}
+                        </p>
+                      </div>
+                    )}
+                  </div>
+
                   {result.image_url && (() => {
                     const resolvedUrl = resolveImageUrl(result.image_url);
                     if (!resolvedUrl) return null;
+
                     return (
                       <div className="result-attachment">
-                        <strong>Attached Photograph (reference only)</strong>
+                        <strong>
+                          Attached Photograph (reference only)
+                        </strong>
                         {brokenImages[resolvedUrl] ? (
                           <span className="no-image-label">
                             Image unavailable
@@ -1532,7 +1750,7 @@ function App() {
                             onClick={() =>
                               openImageLightbox(
                                 {
-                                  id: "Current complaint",
+                                  id: result.complaint_id || "Current complaint",
                                   issue: result.complaint,
                                   location: result.location,
                                 },
@@ -1545,7 +1763,9 @@ function App() {
                               src={resolvedUrl}
                               alt={`Attached photograph for complaint: ${result.complaint}`}
                               className="history-thumb"
-                              onError={() => handleImageLoadError(resolvedUrl)}
+                              onError={() =>
+                                handleImageLoadError(resolvedUrl)
+                              }
                             />
                             <span className="thumb-caption">View larger</span>
                           </button>
@@ -1556,7 +1776,6 @@ function App() {
 
                   <div className="ai-section-block">
                     <h4>Relevant Hindsight Memories</h4>
-
                     <MemoryAnalysisPanel
                       analysis={memoryAnalysis}
                       showRaw={showRawMemories}
@@ -1568,7 +1787,6 @@ function App() {
 
                   <div className="ai-section-block">
                     <h4>Detailed AI Analysis</h4>
-
                     <div className="ai-response">
                       <ReactMarkdown
                         remarkPlugins={[remarkGfm]}
@@ -1584,39 +1802,30 @@ function App() {
                     {formattedAiResponse.disclaimer ||
                       "CivicLens provides AI-generated analysis using citizen-provided information and stored Hindsight memories. It does not independently verify incidents, submit official municipal complaints, contact authorities or confirm resolution."}
                   </div>
-
                 </div>
               )}
-
             </div>
           )}
 
-          {/* COMPLAINT HISTORY */}
           {activePage === "Complaint History" && (
             <div className="placeholder-card history-page">
-
               <div className="placeholder-icon">◷</div>
-
               <h2>Complaint History</h2>
-
-              <p>
-                View complaints analysed through CivicLens.
-              </p>
+              <p>View complaints analysed through CivicLens.</p>
 
               {history.length === 0 ? (
                 <p>
-                  No complaint history available.
-                  Submit a complaint to get started.
+                  No complaint history available. Submit a complaint to get
+                  started.
                 </p>
               ) : (
                 <div className="table-card history-table-card">
-
                   <div className="table-row history-table-row table-header">
                     <span>COMPLAINT</span>
                     <span>LOCATION</span>
                     <span>CATEGORY</span>
                     <span>PHOTO</span>
-                    <span>STATUS</span>
+                    <span>STATUS & BLOCKCHAIN</span>
                   </div>
 
                   {history.map((item) => {
@@ -1625,9 +1834,22 @@ function App() {
                       ? Boolean(brokenImages[resolvedUrl])
                       : false;
 
-                    return (
-                      <div className="table-row history-table-row" key={item.id}>
+                    const complaintId = item.complaintId;
+                    const verification = complaintId
+                      ? verificationResults[complaintId]
+                      : null;
+                    const isVerifying = complaintId
+                      ? verificationLoading[complaintId]
+                      : false;
+                    const verificationError = complaintId
+                      ? verificationErrors[complaintId]
+                      : "";
 
+                    return (
+                      <div
+                        className="table-row history-table-row"
+                        key={item.id}
+                      >
                         <div>
                           <strong>{item.issue}</strong>
                           <small>{item.id}</small>
@@ -1638,9 +1860,7 @@ function App() {
 
                         <span>{item.location}</span>
 
-                        <span>
-                          {formatCategory(item.category)}
-                        </span>
+                        <span>{formatCategory(item.category)}</span>
 
                         <div className="history-photo-cell">
                           {resolvedUrl && !isBroken ? (
@@ -1657,36 +1877,147 @@ function App() {
                                 alt={`Attached photograph for ${item.issue}`}
                                 className="history-thumb"
                                 loading="lazy"
-                                onError={() => handleImageLoadError(resolvedUrl)}
+                                onError={() =>
+                                  handleImageLoadError(resolvedUrl)
+                                }
                               />
                               <span className="thumb-caption">View</span>
                             </button>
                           ) : resolvedUrl && isBroken ? (
-                            <span className="no-image-label">
-                              Unavailable
-                            </span>
+                            <span className="no-image-label">Unavailable</span>
                           ) : (
-                            <span className="no-image-label">
-                              No photo
-                            </span>
+                            <span className="no-image-label">No photo</span>
                           )}
                         </div>
 
-                        <span className="status">
-                          {item.status}
-                        </span>
+                        {/* Complete blockchain details in complaint history */}
+                        <div className="history-blockchain-cell">
+                          <span className="status">{item.status}</span>
 
+                          <div className="blockchain-details">
+                            <h4>⛓ Blockchain Registration</h4>
+
+                            <p>
+                              <strong>Registration Status:</strong>
+                              <span
+                                className={`blockchain-status ${
+                                  item.blockchainStatus === "registered"
+                                    ? "registered"
+                                    : item.blockchainStatus === "pending"
+                                    ? "pending"
+                                    : "failed"
+                                }`}
+                              >
+                                {item.blockchainStatus || "Unavailable"}
+                              </span>
+                            </p>
+
+                            <p>
+                              <strong>Fingerprint:</strong>
+                              <code>
+                                {item.fingerprint || "Unavailable"}
+                              </code>
+                            </p>
+
+                            <p>
+                              <strong>Transaction Hash:</strong>
+                              <code>
+                                {item.transactionHash || "Unavailable"}
+                              </code>
+                            </p>
+
+                            <p>
+                              <strong>Block Number:</strong>
+                              <span>
+                                {item.blockNumber ?? "Unavailable"}
+                              </span>
+                            </p>
+
+                            <p>
+                              <strong>Wallet Address:</strong>
+                              <code>
+                                {item.walletAddress || "Unavailable"}
+                              </code>
+                            </p>
+                          </div>
+
+                          {complaintId &&
+                            item.blockchainStatus === "registered" && (
+                              <button
+                                type="button"
+                                className="secondary-btn"
+                                disabled={isVerifying}
+                                onClick={() =>
+                                  verifyComplaint(complaintId)
+                                }
+                              >
+                                {isVerifying
+                                  ? "Verifying..."
+                                  : "Verify Integrity"}
+                              </button>
+                            )}
+
+                          {verification && (
+                            <div
+                              className={`verification-result ${
+                                verification.overall_verified
+                                  ? "verification-success"
+                                  : "verification-failed"
+                              }`}
+                            >
+                              <h4>
+                                {verification.overall_verified
+                                  ? "✓ Integrity Verified"
+                                  : "⚠ Verification Failed"}
+                              </h4>
+
+                              <p>
+                                Database Integrity:{" "}
+                                {verification.database_integrity
+                                  ? "✓ Valid"
+                                  : "✗ Invalid"}
+                              </p>
+
+                              <p>
+                                Blockchain Integrity:{" "}
+                                {verification.blockchain_integrity
+                                  ? "✓ Valid"
+                                  : "✗ Invalid"}
+                              </p>
+
+                              <p>
+                                Blockchain Status:{" "}
+                                {verification.blockchain_status ||
+                                  "Unavailable"}
+                              </p>
+                            </div>
+                          )}
+
+                          {verificationError && (
+                            <p className="error-message">
+                              {verificationError}
+                            </p>
+                          )}
+
+                          {!complaintId && (
+                            <small>
+                              Complaint ID unavailable; verification cannot
+                              be requested.
+                            </small>
+                          )}
+                        </div>
                       </div>
                     );
                   })}
-
                 </div>
               )}
 
               <p className="stat-note">
-                History is stored locally in this browser.
-                These records represent AI analysis, not official
-                municipal complaint submissions.
+                Complaint records are synchronized with the backend and
+                cached locally in this browser. Blockchain verification
+                checks record integrity; it does not establish whether a
+                reported civic incident is factually true or resolved.
+                These records are not official municipal submissions.
               </p>
 
               <button
@@ -1695,11 +2026,9 @@ function App() {
               >
                 Report Another Issue
               </button>
-
             </div>
           )}
 
-          {/* CIVIC MEMORY MAP */}
           {activePage === "Civic Memory Map" && (
             <CivicMemoryMap
               history={history}
@@ -1711,73 +2040,48 @@ function App() {
               onImageError={handleImageLoadError}
               onOpenLightbox={openImageLightbox}
               formatCategory={formatCategory}
-              onNavigateReport={() => setActivePage("Report a Problem")}
+              onNavigateReport={() =>
+                setActivePage("Report a Problem")
+              }
             />
           )}
 
-          {/* AI INSIGHTS */}
           {activePage === "AI Insights" && (
             <div className="placeholder-card insights-page">
-
               <h2>✧ CivicLens AI Insights</h2>
-
               <p>
-                Live analysis of civic complaint memories
-                stored in Hindsight.
+                Live analysis of civic complaint memories stored in Hindsight.
               </p>
 
-              {insightsLoading && (
-                <p>Loading live insights...</p>
-              )}
-
+              {insightsLoading && <p>Loading live insights...</p>}
               {insightsError && (
-                <p className="error-message">
-                  {insightsError}
-                </p>
+                <p className="error-message">{insightsError}</p>
               )}
 
               {insights && (
                 <>
-
                   <div className="stats-grid stats-grid-two">
-
                     <div className="stat-card">
                       <p>Total Memory Entries</p>
-
-                      <h2>
-                        {insights.total_memory_entries}
-                      </h2>
-
-                      <span className="stat-note">
-                        Stored in Hindsight
-                      </span>
+                      <h2>{insights.total_memory_entries}</h2>
+                      <span className="stat-note">Stored in Hindsight</span>
                     </div>
 
                     <div className="stat-card">
                       <p>Valid Memory Entries</p>
-
-                      <h2>
-                        {insights.valid_memory_entries}
-                      </h2>
-
-                      <span className="stat-note">
-                        Currently valid
-                      </span>
+                      <h2>{insights.valid_memory_entries}</h2>
+                      <span className="stat-note">Currently valid</span>
                     </div>
-
                   </div>
 
                   <div className="section-heading">
                     <div>
                       <h2>Complaint Categories</h2>
-                      <p>
-                        Distribution of stored memory entries
-                      </p>
+                      <p>Distribution of stored memory entries</p>
                     </div>
                   </div>
 
                   <div className="table-card">
-
                     {Object.entries(
                       insights.category_distribution || {}
                     ).map(([category, count]) => (
@@ -1785,27 +2089,20 @@ function App() {
                         className="table-row kv-table-row"
                         key={category}
                       >
-                        <strong>
-                          {category.toUpperCase()}
-                        </strong>
-
+                        <strong>{category.toUpperCase()}</strong>
                         <span>{count} entries</span>
                       </div>
                     ))}
-
                   </div>
 
                   <div className="section-heading">
                     <div>
                       <h2>Location Distribution</h2>
-                      <p>
-                        Stored memory entries by location
-                      </p>
+                      <p>Stored memory entries by location</p>
                     </div>
                   </div>
 
                   <div className="table-card">
-
                     {Object.entries(
                       insights.location_distribution || {}
                     ).map(([location, count]) => (
@@ -1817,13 +2114,11 @@ function App() {
                         <span>{count} entries</span>
                       </div>
                     ))}
-
                   </div>
 
                   <p className="stat-note insights-note">
                     {insights.note}
                   </p>
-
                 </>
               )}
 
@@ -1833,40 +2128,28 @@ function App() {
               >
                 Back to Dashboard
               </button>
-
             </div>
           )}
 
-          {/* MEMORY INSIGHTS */}
           {activePage === "Memory Insights" && (
             <div className="placeholder-card memory-page">
-
               <div className="placeholder-icon">◉</div>
-
               <h2>Hindsight Memory Intelligence</h2>
-
               <p>
-                Explore stored civic memories and the context
-                retrieved during complaint analysis.
+                Explore stored civic memories and the context retrieved during
+                complaint analysis.
               </p>
 
-              {insightsLoading && (
-                <p>Loading Hindsight statistics...</p>
-              )}
-
+              {insightsLoading && <p>Loading Hindsight statistics...</p>}
               {insightsError && (
-                <p className="error-message">
-                  {insightsError}
-                </p>
+                <p className="error-message">{insightsError}</p>
               )}
 
               {insights && (
                 <>
-
                   <h3>Global Memory Statistics</h3>
 
                   <div className="stats-grid">
-
                     <div className="stat-card">
                       <p>Total Memory Entries</p>
                       <h2>{insights.total_memory_entries}</h2>
@@ -1894,43 +2177,41 @@ function App() {
                         ).length}
                       </h2>
                     </div>
-
                   </div>
 
                   <h3>Memory by Category</h3>
-
                   <div className="table-card">
-
                     {Object.entries(
                       insights.category_distribution || {}
                     ).map(([category, count]) => (
-                      <div className="table-row kv-table-row" key={category}>
+                      <div
+                        className="table-row kv-table-row"
+                        key={category}
+                      >
                         <strong>{category.toUpperCase()}</strong>
                         <span>{count} entries</span>
                       </div>
                     ))}
-
                   </div>
 
                   <h3>Memory by Location</h3>
-
                   <div className="table-card">
-
                     {Object.entries(
                       insights.location_distribution || {}
                     ).map(([location, count]) => (
-                      <div className="table-row kv-table-row" key={location}>
+                      <div
+                        className="table-row kv-table-row"
+                        key={location}
+                      >
                         <strong>{location}</strong>
                         <span>{count} entries</span>
                       </div>
                     ))}
-
                   </div>
 
                   <p className="stat-note insights-note">
                     {insights.note}
                   </p>
-
                 </>
               )}
 
@@ -1938,12 +2219,11 @@ function App() {
 
               {!result ? (
                 <p>
-                  Submit a complaint to see the relevant memories
-                  retrieved by Hindsight during this session.
+                  Submit a complaint to see the relevant memories retrieved by
+                  Hindsight during this session.
                 </p>
               ) : (
                 <>
-
                   <p className="memory-context-line">
                     <strong>Complaint:</strong> {result.complaint}
                     <br />
@@ -1957,7 +2237,6 @@ function App() {
                       setShowRawMemories((previous) => !previous)
                     }
                   />
-
                 </>
               )}
 
@@ -1967,21 +2246,16 @@ function App() {
               >
                 Report Another Issue
               </button>
-
             </div>
           )}
 
-          {/* FOOTER */}
           <footer>
             CivicLens © 2026 · AI-powered civic problem solving
             <span>Groq + Hindsight + FastAPI</span>
           </footer>
-
         </section>
-
       </main>
 
-      {/* FULL-SIZE IMAGE LIGHTBOX (Native modal dialog) */}
       <dialog
         ref={lightboxRef}
         className="image-lightbox"
@@ -2023,6 +2297,7 @@ function App() {
             <p className="lightbox-description">
               {lightboxImage.issue}
             </p>
+
             <p className="lightbox-note">
               Saved as a reference attachment only. CivicLens does not analyze
               image contents.
@@ -2030,7 +2305,6 @@ function App() {
           </div>
         )}
       </dialog>
-
     </div>
   );
 }

@@ -33,6 +33,16 @@ export const LOCALITY_COORDINATES = [
     lng: 78.3994,
     precision: "Approximate locality",
   },
+
+    {
+    key: "moosapet",
+    label: "Moosapet, Hyderabad",
+    aliases: ["moosapet", "musa pet", "musapet"],
+    lat: 17.46853,
+    lng: 78.42067,
+    precision: "Approximate locality",
+  },
+  
   {
     key: "madhapur",
     label: "Madhapur",
